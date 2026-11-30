@@ -1,0 +1,275 @@
+You are a world-class senior product designer + front-end engineer. Build, in ONE complete pass, a production-grade, award-level web app called "Voice Khata". Do not leave placeholders, TODOs, lorem ipsum, broken links, dead buttons, or console errors. Every button, link, toggle, slider and card must do something real. Think carefully about the whole design before writing code, then deliver the complete result.
+
+==================================================
+1. PRODUCT CONTEXT
+==================================================
+Voice Khata is a real-time voice agent (powered by Google Gemini Live API, native audio-to-audio) for Indian kirana shops and MSME merchants. The shop owner just SPEAKS in Hinglish, Hindi, Marathi or English, even mid-sentence correcting themselves, and the agent turns that speech into completed business transactions: it updates the udhaar ledger (khata), updates inventory, drafts supplier reorders, asks the owner for approval when something is out of policy, reads back every important action before executing, and confirms by voice. It works in noisy shops.
+
+This is for the "Build with Google Gemini" hackathon (Hack2Skill x YourStory x Google Cloud), problem statement: a real-time voice-driven agentic workflow that converts spoken instructions into completed business actions. The final app must make every judging item visibly demonstrable: natural turn-taking, interruption / spoken correction, Hinglish + Marathi, background noise toggle, multi-step workflow, exception handling, human-in-the-loop approval, visible response latency, visible action log, undo, and measurable ROI.
+
+Tagline: "Bolo. Likho. Ho gaya." (Speak. It's written. Done.)
+
+The app has TWO parts in one single-page app:
+ PART A: a cinematic scrolling landing page at route "#/".
+ PART B: a live demo console at route "#/demo".
+Use simple hash-based routing (no router library needed). Every "Try the demo" button goes to "#/demo". The console has a "Back to home" link.
+
+==================================================
+2. TECH STACK (use exactly this)
+==================================================
+- React 18 + TypeScript + Vite (the default AI Studio build setup), Tailwind CSS.
+- framer-motion (the "motion" package) for ALL animations: scroll-triggered reveals, useScroll/useTransform parallax, layout animations, AnimatePresence, spring physics.
+- lenis for smooth scrolling on the landing page (disabled automatically when prefers-reduced-motion is set).
+- lucide-react for icons.
+- Pure HTML Canvas 2D for the voice orb, particle field and waveform (NO three.js, keep it light and fast).
+- Fonts via Google Fonts: "Space Grotesk" (headings), "Inter" (body), "JetBrains Mono" (numbers, logs, code), "Noto Sans Devanagari" (Hindi/Marathi text). Make sure Devanagari renders correctly everywhere.
+- No localStorage dependence required. Keep state in React state/context.
+- No backend calls by default. The app runs fully on a built-in SIMULATION ENGINE (see section 6). A clean service layer exists so a real backend can be plugged in later (see section 7).
+
+==================================================
+3. DESIGN SYSTEM
+==================================================
+Mood: premium, futuristic but warm and Indian. A dark cinematic base with glowing saffron and teal accents, like a sci-fi HUD that belongs in a Pune market. Glassmorphism cards, soft glows, fine grid lines, subtle noise texture overlay.
+
+Colors (define as CSS variables + Tailwind theme extension):
+- bg-0: #05070D (page), bg-1: #0A0F1A, bg-2: #101827 (cards)
+- line: rgba(255,255,255,0.08)
+- text-1: #F4F6FB, text-2: #A8B3C7, text-3: #6B778C
+- saffron (primary): #FF9F1C, saffron-glow: rgba(255,159,28,0.35)
+- teal (secondary): #2DE2C5, teal-glow: rgba(45,226,197,0.30)
+- violet (accent for AI/Gemini): #8B7CFF
+- success #3DDC84, warning #FFC857, danger #FF5C7A
+- Gemini-style gradient for highlights: linear-gradient(90deg, #4285F4, #8B7CFF, #FF5C9E, #FF9F1C)
+Typography: huge fluid headings (clamp), tight tracking, gradient text on key words. Numbers in JetBrains Mono.
+Radius: 20-28px cards. Borders 1px var(--line). Cards have a faint inner top highlight and a hover glow that follows the cursor (radial gradient at mouse position).
+Spacing: generous. Max content width 1240px. Fully responsive: desktop, tablet, mobile (the console stacks into tabs/sections on mobile).
+Accessibility: semantic HTML, aria-labels on icon buttons, visible focus rings (saffron), color contrast AA for body text, full keyboard navigation, and respect prefers-reduced-motion (disable parallax, particles drift, and big transforms; keep simple fades).
+
+GLOBAL INTERACTION EFFECTS (implement all):
+1. Custom cursor (desktop only, hidden on touch): a small saffron dot + a larger trailing ring with spring lag. The ring grows and shows a label ("Open", "Speak", "Drag") when hovering interactive elements marked with data-cursor="label". Add mix-blend-mode difference feel.
+2. Magnetic buttons: primary buttons subtly move toward the cursor within ~80px and spring back.
+3. Click ripple: every button and card click spawns an expanding radial ripple from the exact click point (saffron/teal tint).
+4. 3D tilt on feature cards (max 8 degrees) with a moving specular highlight.
+5. Cursor-following spotlight glow inside cards (CSS variables --mx --my updated on mousemove).
+6. Scroll progress bar at the very top of the landing page (gradient).
+7. Animated number counters that count up when scrolled into view (once).
+8. Text reveal: headings animate in word-by-word (staggered, masked slide-up) when scrolled into view.
+9. Subtle floating particle field behind the hero and CTA sections (canvas, ~70 particles, connect nearby ones with faint lines, react slightly to the cursor).
+10. Page transitions between "#/" and "#/demo": a fast saffron-to-teal wipe (AnimatePresence).
+11. A cinematic preloader (about 1.6s): the "Voice Khata" wordmark draws in with an animated waveform that resolves into the logo, then fades out. Skip instantly if reduced-motion.
+
+LOGO: create an inline SVG logo: a stylized "mic + ledger line" mark, i.e. a rounded rectangle (ledger) with a waveform of 5 bars inside that animates gently on hover. Wordmark "Voice Khata" in Space Grotesk, with the Devanagari "वॉइस खाता" in small text beneath on the footer.
+
+==================================================
+4. PART A: LANDING PAGE (route "#/")
+==================================================
+Sticky glass navbar (blur, border, shrinks slightly on scroll): logo left; links: Problem, How it works, Capabilities, Languages, ROI, Architecture; right: "Try the demo" primary button. Active link highlights as you scroll (scroll-spy). Mobile: hamburger opening a full-screen animated menu.
+
+SECTION 1: HERO (100vh)
+- Background: particle field + two large blurred radial glows (saffron top-left, teal bottom-right) + faint perspective grid floor that scrolls slowly.
+- Centered: small pill "Built on Gemini Live API · Native audio-to-audio" with a pulsing green dot.
+- Headline (huge, word-by-word reveal): "Bolo. Likho. Ho gaya." with "Ho gaya." in the Gemini gradient.
+- Sub: "The voice agent that turns a shopkeeper's Hinglish into completed ledger entries, stock updates and supplier orders. Interruptions, corrections, noisy shops and all."
+- Two CTAs: "Try the live demo" (primary, magnetic, arrow icon) and "Watch how it works" (ghost, smooth-scrolls to How it works).
+- Center-bottom hero visual: THE VOICE ORB (canvas). A large glowing orb made of layered noisy rings that reacts to a fake audio signal: idle = slow breathing, "listening" = rings pulse with amplitude, "speaking" = saffron-to-teal color shift with ripples. It auto-cycles through states every few seconds on the landing page, with a caption under it that changes: "Listening…", "Thinking…", "Speaking…".
+- Around the orb, 4 floating glass "speech chips" that bob gently, with realistic examples:
+  1. "Sharma ji ko 5 kilo cheeni udhaar pe likh do... nahi nahi, 3 kilo"
+  2. "पाटील काकांना दोन किलो साखर उधारीवर लिहा"
+  3. "Atta khatam hone wala hai, order daal do"
+  4. "Last entry undo kar do"
+  Each chip has a small language tag (Hinglish / मराठी / Hinglish / Hinglish).
+- Bottom of hero: scroll cue (animated mouse icon) and an infinite marquee strip (pauses on hover): "Hindi · हिन्दी  |  Marathi · मराठी  |  Hinglish  |  English  |  Tamil · தமிழ்  |  Gujarati · ગુજરાતી  |  Bengali · বাংলা  |  Telugu · తెలుగు  |  Kannada · ಕನ್ನಡ".
+
+SECTION 2: THE PROBLEM ("Why voice, why now")
+- Heading: "India runs on spoken business. Software still expects typing."
+- 3 big stat cards with animated counters (label every number as an estimate and put a small footnote "Illustrative estimates for the prototype"): 
+  1) "~13 Cr" kirana & MSME shops that run on paper khata or memory,
+  2) "3 hrs" a day lost to manual ledger and stock updates,
+  3) "1 in 4" handwritten entries contain a mistake.
+- Below: a horizontal scroll-snap row (draggable with cursor label "Drag") of 4 pain cards: "Hands full, eyes busy", "Noisy counter, no time to type", "Hindi-Marathi-English in one sentence", "Credit given by memory, recovered late".
+
+SECTION 3: HOW IT WORKS (pinned scroll storytelling)
+- A tall section (about 500vh) with a sticky 100vh stage. As the user scrolls, 6 steps progress. Left: step list with a vertical progress line that fills; right: a large animated visual panel that changes per step (cross-fade + slide), fully driven by scroll progress.
+ Steps:
+  1. "You speak" (waveform + a Hinglish transcript typing in: "Sharma ji ko 5 kilo cheeni udhaar pe likh do... nahi nahi, 3 kilo")
+  2. "Gemini understands" (the sentence splits into highlighted entities: customer = Sharma ji, item = cheeni, qty = 5 → corrected to 3 kg, payment = udhaar; show a "correction caught" badge)
+  3. "Agent decides" (a mini flow diagram: Check credit limit → Check stock → Read back → Write)
+  4. "You confirm" (a spoken read-back bubble: "Sharma ji, 3 kilo cheeni, udhaar, ₹138. Confirm?" with a Yes/No pair)
+  5. "Systems update" (ledger row slides in, stock bar animates down 12 → 9 kg, a reorder draft card appears)
+  6. "Human only when needed" (an approval card for an over-limit credit with Approve/Reject buttons that visibly animate)
+ On mobile, degrade gracefully to a simple vertical stack with the same reveal animations (no pinning).
+
+SECTION 4: CAPABILITIES (bento grid, tilt + spotlight cards, with small live micro-animations inside each)
+ Cards (varied sizes): 
+  - "Sub-second voice" (a live latency number ticking 480–820ms with a sparkline)
+  - "Interruptions & corrections" (two overlapping waveforms; "Nahi nahi, 3 kilo" overwrites "5 kilo")
+  - "Hinglish & Marathi fluency" (code-switched sentence with colored language spans)
+  - "Multi-step orchestration" (6 tool chips connected by animated lines)
+  - "Exception handling" (4 chips: Ambiguous, Duplicate, Over-limit, Low-confidence)
+  - "Human-in-the-loop" (approval card mini)
+  - "Transaction safety" (read-back + Undo button mini)
+  - "Noise resilient" (a waveform being cleaned: noisy gray line becoming a clean saffron line, looping)
+  - "Workflow visibility" (a mini action timeline with ticks)
+ 
+SECTION 5: LANGUAGES
+- Heading: "Speak the way you speak." Interactive language switcher chips (Hinglish, हिन्दी, मराठी, English). Selecting one swaps a big example conversation card (user bubble + agent voice reply bubble with a tiny speaker icon that animates) in that language. Include proper, natural example sentences:
+  Hinglish: user "Patil kaka ke khate mein 200 rupaye jama kar do." / agent "Patil kaka ke khate mein ₹200 jama. Confirm karun?"
+  हिन्दी: user "शर्मा जी को दो किलो आटा उधार में लिख दो।" / agent "शर्मा जी, दो किलो आटा, उधार, ₹76। पक्का करूँ?"
+  मराठी: user "पाटील काकांना दोन किलो साखर उधारीवर लिहा." / agent "पाटील काका, दोन किलो साखर, उधारी, ₹92. नक्की करू का?"
+  English: user "Add three kilos of sugar to Mrs. Deshpande's tab." / agent "Mrs. Deshpande, 3 kilos sugar, on credit, ₹138. Shall I confirm?"
+- Also a small honest note: "Prototype demo languages: Hinglish, Hindi, Marathi, English. More Indic languages supported by Gemini Live and on the roadmap."
+
+SECTION 6: ROI (interactive calculator)
+- Heading: "Numbers a shopkeeper believes."
+- Left: 4 sliders with live values: "Entries per day" (20–300, default 80), "Seconds per manual entry" (20–120, default 45), "Voice seconds per entry" (3–15, default 8), "Shop owner hourly value ₹" (50–500, default 150).
+- Right: animated outputs: hours saved per month, ₹ value saved per month, error reduction estimate (assume manual error rate 4% vs voice with read-back 0.5%), and "estimated Gemini cost per transaction" computed from a clearly labeled assumption block (assume ~8 s of audio in + ~6 s audio out per transaction; show the formula and make the assumed per-minute rate an editable field defaulting to a clearly marked placeholder value "₹ 0.00 / min: set from current Google Cloud pricing" so it never shows a fake price; if the field is empty show "Add current pricing to compute cost"). Also show "Payback period" only when cost is filled.
+- A footnote: "All figures are editable assumptions for illustration, not measured results."
+- A scale strip: "1 shop → 1,000 shops → 1,00,000 shops" with the computed monthly hours saved at each scale.
+
+SECTION 7: ARCHITECTURE
+- Heading: "Voice in. Verified action out."
+- An animated SVG flow diagram (nodes light up in sequence in a loop, with moving dots along the edges): Shop Mic → Browser (PCM16 audio) → FastAPI WebSocket Gateway → Gemini Live API (native audio + function calling) → Tool Router → [Ledger (Firebase)] [Inventory (Firebase)] [Supplier Reorder] [Approval Queue] → back to voice reply + live dashboard.
+- Under it, 4 small cards: "Native audio, no STT→TTS chain", "Function calling for real actions", "Server-side validation & policy rules", "Audit log for every action".
+
+SECTION 8: TRUST & SAFETY
+- 3 cards: "Read-back before every write", "Undo any action", "Owner approval for out-of-policy requests". With small animated icons.
+
+SECTION 9: FINAL CTA
+- Full-width glowing section with particle field, huge text "Ready to talk to your khata?" and a big magnetic "Open the live demo" button.
+
+FOOTER: logo, tagline, links (Problem, How it works, Demo), text "Built for the Build with Google Gemini hackathon · Hack2Skill × YourStory × Google Cloud", and "Made in Pune". No fake social links.
+
+==================================================
+5. PART B: LIVE DEMO CONSOLE (route "#/demo")
+==================================================
+A full-viewport "command center" HUD. Dark, dense but clean, panels with glass cards and thin glowing borders. Desktop layout: 3 columns + top bar. Mobile: tabbed (Voice | Actions | Data).
+
+TOP BAR: logo + "Back to home"; session status pill (Disconnected / Connecting / Live, with colored dot); mode switch "Simulation | Live (needs backend)"; language selector (Auto-detect, Hinglish, हिन्दी, मराठी, English); "Background noise" toggle (shop noise ON/OFF; when ON, show an animated noisy waveform, lower the displayed confidence slightly in simulation, and in simulation allow the noisy scenario); a live "Latency" readout (last turn ms, color-coded: green <800, amber 800–1200, red >1200).
+
+LEFT COLUMN: BUSINESS DATA (live, animates on every change)
+- "Khata (Udhaar Ledger)" panel: a table of customers with columns: Name, Outstanding ₹, Credit limit ₹, a small usage bar (green/amber/red as it fills). Rows flash and numbers count when updated. Below, "Recent entries" list showing the latest ledger entries with time, customer, items, amount, status chip (Confirmed / Pending approval / Undone).
+- "Inventory" panel: item rows with Hindi name (Devanagari) + English name, stock bar with the reorder threshold marker, kg/L value; bars animate when stock changes; a "Low stock" chip when below threshold; a "Reorder draft" section listing drafted supplier orders with status (Draft / Sent).
+
+CENTER COLUMN: THE VOICE STAGE
+- The big canvas VOICE ORB (states: idle, listening, thinking, speaking, error) with the state label beneath.
+- A big round mic button (hold-to-talk OR tap to toggle, user can choose via a small switch). In Simulation mode the button starts a "Quick scenario" picker instead, see below. In Live mode it captures microphone audio (see section 7).
+- Live transcript area: chat-style bubbles. User speech streams in word by word (partial transcript in dimmer text, then final). Detected language tag on each user bubble. Agent bubbles show the spoken reply with a tiny animated speaker icon while "speaking". A visible "Interrupted" marker appears when the user barges in while the agent is speaking (agent bubble gets cut off with a jagged end and a small "interrupted" chip). A "Correction caught: 5 kg → 3 kg" inline chip appears when the user corrects themselves. Show a confidence meter (0–100%) per user turn; below 60% shows a "Low confidence" warning chip.
+- Under the stage: SCENARIO BUTTONS (Simulation mode), each plays a fully scripted, timed, realistic run, driving the orb, transcript, tool calls, data panels and latency:
+   S1 "Hinglish + correction" 
+   S2 "Over-limit credit → owner approval"
+   S3 "मराठी entry"
+   S4 "Noisy shop · low confidence"
+   S5 "Duplicate entry caught"
+   S6 "Stock low → auto reorder draft"
+   S7 "Undo last action"
+   Plus a "Run full demo" button that plays S1, S2, S3, S4, S5, S7 back to back with short pauses (this is the hackathon video flow).
+   Plus a text input "Type instead" (simulation shortcut) that runs the closest matching scenario or replies with a graceful "I can do: ledger, stock, reorder, undo" help response.
+   Plus an "Interrupt" button that, while the agent is speaking in a scenario, simulates the user barging in (agent stops mid-sentence, orb switches to listening).
+
+RIGHT COLUMN: AGENT INTELLIGENCE
+- "Action timeline" (the core visibility feature): vertical timeline of every step the agent takes in the current and past turns, each with an icon, name, short JSON-like args in JetBrains Mono, duration in ms, and a status (running spinner → success tick / failed / waiting for human). Tool names to use: check_credit_limit, check_stock, add_ledger_entry, update_inventory, create_reorder, request_owner_approval, flag_duplicate, undo_last_action, ask_clarification. New steps animate in from the bottom with a glow; a human-involved step is labeled with a person icon and "Human in the loop" tag.
+- "Approval queue" card: when approval is required, a prominent amber card slides in with: customer, amount, reason ("Outstanding ₹920 + ₹280 exceeds limit ₹1,000"), and Approve / Reject buttons, plus "Approve by voice: say 'haan approve'" hint. Clicking resolves it and the workflow continues or aborts accordingly with the right agent reply.
+- "Latency" card: big last-turn number, a rolling sparkline of the last 20 turns, and p50 / p95 values computed from the session.
+- "Session metrics" card: Transactions completed, Actions executed, Human approvals, Exceptions handled, Avg latency, Time saved (computed = completed × (45 − 8) seconds). Numbers count up on change.
+- "Undo" button always visible; reverts the last ledger+inventory change with a reverse animation and a toast.
+
+Toasts (bottom center) for key events. A subtle confetti/spark burst (small, tasteful, saffron+teal) when a transaction completes.
+
+==================================================
+6. SIMULATION ENGINE (must be real, deterministic, easy to extend)
+==================================================
+Build a TypeScript simulation engine as a separate module (src/engine/simulation.ts) that implements the same VoiceClient interface as the future real client (see section 7) and emits the same events. All UI components subscribe to events from the VoiceClient only; they never read scenario scripts directly. That way swapping to a real backend needs no UI changes.
+
+Seed data:
+Customers (name, outstanding ₹, limit ₹):
+ - Sharma ji, 1450, 2000
+ - Patil kaka (पाटील काका), 800, 3000
+ - Mrs. Deshpande, 0, 1500
+ - Rahul bhaiya, 920, 1000
+ - Anita tai (अनिता ताई), 300, 2500
+Inventory (id, English, Hindi/Marathi name, price per unit, stock, reorder threshold, unit):
+ - sugar, Sugar, चीनी / साखर, 46, 12, 10, kg
+ - atta, Wheat flour, आटा, 38, 40, 15, kg
+ - toor_dal, Toor dal, तूर दाल, 140, 12, 8, kg
+ - tea, Chai patti, चाय पत्ती, 480, 6, 3, kg
+ - oil, Cooking oil, तेल, 150, 9, 5, L
+ - rice, Basmati rice, चावल, 110, 25, 10, kg
+
+Scenario scripts (each step has a time offset; latency per turn is generated in a realistic range of 480–820 ms for normal, 900–1300 ms when noise is ON; compute and display it as "time from end of user speech to first agent audio"):
+ S1: user (Hinglish): "Sharma ji ko paanch kilo cheeni udhaar pe likh do... nahi nahi, teen kilo." -> correction chip (5→3). Tools: check_credit_limit (Sharma ji: 1450 + 138 = 1588 <= 2000 OK) -> check_stock (sugar 12 kg OK) -> agent read-back: "Sharma ji, teen kilo cheeni, udhaar, ek sau atthatees rupaye. Confirm karun?" -> user: "Haan, kar do." -> add_ledger_entry -> update_inventory (sugar 12 → 9, below threshold 10) -> create_reorder (sugar, 20 kg, draft) -> agent: "Ho gaya. Sharma ji ka khata ab ₹1,588 hai. Cheeni kam hai, 20 kilo ka order draft bana diya."
+ S2: user: "Rahul bhaiya ko do kilo toor dal udhaar de do." -> check_credit_limit fails (920 + 280 = 1200 > 1000) -> agent: "Rahul bhaiya ki limit ₹1,000 hai, ₹1,200 ho jayega. Aap approve karenge?" -> request_owner_approval -> approval card appears, waits for the user to click Approve/Reject (or says "haan approve" via typed input). On approve: add_ledger_entry + update_inventory (toor_dal 12 → 10) + agent confirmation. On reject: agent "Theek hai, entry cancel kar di." and nothing is written.
+ S3: user (Marathi): "पाटील काकांना दोन किलो साखर उधारीवर लिहा." -> tools -> agent read-back in Marathi: "पाटील काका, दोन किलो साखर, उधारी, ₹92. नक्की करू का?" -> user "हो, करा." -> ledger (Patil 800 → 892) + sugar stock decrement -> agent confirmation in Marathi. If sugar is below threshold, ensure only ONE reorder draft exists (do not duplicate).
+ S4: noise ON recommended (if OFF, the scenario auto-enables noise and says so in a toast). user: "Anita tai ko ... [unclear] kilo atta udhaar" with confidence 41% -> ask_clarification -> agent: "Aawaz thodi kam aayi. Anita tai ko kitne kilo atta likhun?" -> user: "Do kilo." (confidence 78%) -> read-back and complete (Anita 300 → 376, atta 40 → 38).
+ S5: user repeats the same entry as S1 within 2 minutes (Sharma ji, 3 kg sugar, udhaar) -> flag_duplicate -> agent: "Yeh entry abhi kuch der pehle hi likhi thi. Dobara likhun ya chhod dun?" -> user: "Chhod do." -> nothing written, exception counter +1.
+ S6: user: "Chai patti kitni bachi hai?" -> check_stock -> agent answers "Chai patti 6 kilo hai, thodi kam ho rahi hai." then user: "Order daal do, 10 kilo." -> create_reorder (draft) -> agent confirms. 
+ S7: user: "Last entry undo kar do." -> undo_last_action -> reverses the last ledger + inventory change, entry marked Undone, agent: "Ho gaya, aakhri entry hata di."
+Interrupt behavior: when the user presses "Interrupt" while the agent is speaking in any scenario, the agent speech is cut off (bubble jagged + "interrupted" chip), the orb goes to "listening", and a short user line is shown ("Ruko ruko, ...") then the scenario continues from a sensible next step. Also implement natural barge-in in the engine so the final user line of S1 ("Haan, kar do.") can begin before the agent's read-back finishes when "Run full demo" is used (to show overlap).
+
+Business rules (enforced in the engine, so they would carry over to the backend):
+ - Read-back required before any write. 
+ - Credit limit check: outstanding + new amount must be <= limit, else approval is required.
+ - Duplicate rule: same customer + item + qty within 120 seconds is flagged.
+ - Low-confidence rule: confidence < 60% requires clarification, never a write.
+ - Stock rule: if stock goes below threshold, create ONE reorder draft per item (no duplicates), suggested qty = max(20, 2 × threshold) in the item's unit.
+ - Every write goes to an audit log shown in the timeline.
+
+Speech output in simulation: use the browser's SpeechSynthesis API when available to actually speak agent lines (pick hi-IN voice for Hindi/Hinglish, mr-IN for Marathi if available, else en-IN), with a "Voice on/off" toggle (default ON, user-initiated only to satisfy autoplay rules) and graceful silent fallback. Never crash if no voices exist.
+
+==================================================
+7. REAL BACKEND CONTRACT (build the client now, keep it dormant)
+==================================================
+Create src/engine/voiceClient.ts with this TypeScript interface and two implementations: SimulationClient (default) and LiveClient (WebSocket). The "Mode" switch in the top bar selects between them. LiveClient must be fully written, not stubbed, and fail gracefully (clear toast "Backend not reachable at ws://localhost:8000/ws/live" and fall back to Simulation) when no server is present. The WebSocket URL comes from an env var VITE_WS_URL with default ws://localhost:8000/ws/live.
+
+Client → Server:
+ - Binary frames: raw PCM16 mono 16 kHz microphone audio chunks (use AudioWorklet or ScriptProcessor fallback, with echo cancellation, noise suppression and auto gain control enabled in getUserMedia).
+ - JSON text frames:
+   {"type":"start_session","language":"auto|hinglish|hi|mr|en","noise_mode":true|false}
+   {"type":"approval_decision","approval_id":"string","decision":"approve|reject"}
+   {"type":"undo"}
+   {"type":"interrupt"}
+   {"type":"text_input","text":"string"}
+   {"type":"end_session"}
+Server → Client:
+ - Binary frames: raw PCM16 mono 24 kHz agent audio (play with a gapless scheduled AudioBufferSource queue; on "interrupted" event flush the queue immediately).
+ - JSON text frames (all include "ts" in ms):
+   {"type":"session_state","state":"connecting|live|closed"}
+   {"type":"orb_state","state":"idle|listening|thinking|speaking|error"}
+   {"type":"transcript","role":"user|agent","text":"...","final":true|false,"language":"hinglish|hi|mr|en","confidence":0.0-1.0}
+   {"type":"correction","from":"5 kg","to":"3 kg"}
+   {"type":"tool_call","id":"string","name":"string","args":{},"status":"running"}
+   {"type":"tool_result","id":"string","status":"success|failed|waiting_human","result":{},"duration_ms":123}
+   {"type":"approval_required","approval_id":"string","customer":"string","amount":1200,"limit":1000,"outstanding":920,"reason":"string"}
+   {"type":"ledger_update","customers":[...full current list...],"entry":{...}}
+   {"type":"inventory_update","items":[...full current list...],"reorders":[...]}
+   {"type":"exception","kind":"duplicate|low_confidence|over_limit|ambiguous","message":"string"}
+   {"type":"latency","turn_id":"string","ms":642}
+   {"type":"interrupted"}
+   {"type":"metrics","completed":0,"actions":0,"approvals":0,"exceptions":0}
+Document this protocol as a comment block at the top of voiceClient.ts and also in a README.md in the project root (with setup steps, the scenario list, the design tokens and the folder structure).
+
+==================================================
+8. FILE STRUCTURE (organize cleanly)
+==================================================
+src/
+  main.tsx, App.tsx (hash router + page transitions + preloader)
+  styles/ (globals.css with CSS variables, noise texture, utilities)
+  components/ui/ (MagneticButton, Ripple, TiltCard, SpotlightCard, Cursor, Counter, WordReveal, GlassCard, Toast, Switch, Badge)
+  components/canvas/ (VoiceOrb, ParticleField, Waveform, NoiseWave)
+  components/landing/ (Navbar, Hero, Problem, HowItWorks, Capabilities, Languages, RoiCalculator, Architecture, Trust, FinalCta, Footer)
+  components/demo/ (TopBar, LedgerPanel, InventoryPanel, VoiceStage, TranscriptView, ScenarioBar, ActionTimeline, ApprovalCard, LatencyCard, MetricsCard)
+  engine/ (voiceClient.ts, simulation.ts, liveClient.ts, store.ts with a small event-driven store or React context + reducer, seed.ts, rules.ts)
+  hooks/ (useScrollSpy, useMouseSpotlight, useReducedMotion, useLenis)
+Use clear types for every event and entity.
+
+==================================================
+9. QUALITY BAR (do not skip)
+==================================================
+- 60fps feel: use transform/opacity animations, requestAnimationFrame for canvases, pause canvases when off-screen or tab hidden (IntersectionObserver + visibilitychange), devicePixelRatio-aware sharp canvases, cleanup all listeners and loops on unmount.
+- No layout shift on load, no horizontal scroll bar on any viewport from 360px to 2560px.
+- All text is real, specific and polished (no generic filler). Hindi and Marathi strings must be correct and render properly.
+- All numbers in the ROI section are computed from the sliders, never hard-coded outputs.
+- Every interactive element has hover, active, focus and disabled states.
+- The simulation must be reliable: running scenarios in any order, repeatedly, or interrupting them must never leave the UI in a stuck state. Include a "Reset session" button that restores seed data and clears the timeline/transcript.
+- Zero TypeScript errors, zero console errors or warnings in normal use, and the app builds successfully.
+- Do not claim any real customers, real pricing, or measured results anywhere. Mark all illustrative figures as estimates.
+- After generating, review your own work against sections 3 to 9 and fix anything missing before finishing. Then give a short summary of what you built, the routes, and how to run the full demo (Run full demo button).
