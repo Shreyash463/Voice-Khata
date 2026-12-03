@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react';
+import { motion, useMotionValueEvent, useScroll } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -378,18 +378,15 @@ export function HowItWorks() {
               {/* Right animated visual panel */}
               <div className="col-span-7">
                 <div className="vk-card min-h-[370px] rounded-[28px] p-8">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeStep}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                      className="h-full"
-                    >
-                      <StepVisual stepIndex={activeStep} />
-                    </motion.div>
-                  </AnimatePresence>
+                  <motion.div
+                    key={activeStep}
+                    initial={{ opacity: 0.25, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="h-full"
+                  >
+                    <StepVisual stepIndex={activeStep} />
+                  </motion.div>
                 </div>
               </div>
             </div>
