@@ -123,9 +123,14 @@ export const NoiseWave = React.memo(function NoiseWave({
     }
 
     let t = 0;
+    let drawAccum = 0;
+    const minInterval = isLite ? 1 / 24 : 1 / 30;
     const unregister = rafScheduler.register(`noisewave-${id}`, (_now, dt) => {
       if (!isVisible) return;
-      t += dt * 1.45;
+      drawAccum += dt;
+      if (drawAccum < minInterval) return;
+      t += drawAccum * 1.45;
+      drawAccum = 0;
       render(t);
     });
 

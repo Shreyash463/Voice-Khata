@@ -92,9 +92,14 @@ export const Waveform = React.memo(function Waveform({
     }
 
     let t = 0;
+    let drawAccum = 0;
+    const minInterval = isLite ? 1 / 24 : 1 / 30;
     const unregister = rafScheduler.register(`waveform-${id}`, (_now, dt) => {
       if (!isVisible) return;
-      t += dt * 1.6;
+      drawAccum += dt;
+      if (drawAccum < minInterval) return;
+      t += drawAccum * 1.6;
+      drawAccum = 0;
       render(t);
     });
 

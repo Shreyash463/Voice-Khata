@@ -150,7 +150,7 @@ export const TopBar = React.memo(function TopBar({ onBackHome }: TopBarProps) {
           <button
             type="button"
             onClick={() => setMode('live')}
-            title="Connect to live WebSocket backend at ws://localhost:8000/ws/live"
+            title="Connect to live WebSocket backend (requires running backend or VITE_WS_URL)"
             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'live'
                 ? 'bg-[#2DE2C5] text-[#05070D] font-semibold'

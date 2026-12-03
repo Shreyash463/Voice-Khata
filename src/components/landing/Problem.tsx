@@ -92,7 +92,7 @@ export function Problem() {
               key={stat.label}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-40px' }}
+              viewport={{ once: true, amount: 0.05 }}
               transition={{ duration: 0.45, delay: i * 0.08 }}
             >
               <SpotlightCard className="h-full p-7">

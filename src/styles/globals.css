@@ -44,13 +44,13 @@ html {
   background-color: var(--bg-0);
   color: var(--text-1);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
   background-color: var(--bg-0);
   color: var(--text-1);
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
 }
 
@@ -136,10 +136,9 @@ body {
   }
 }
 
-/* Below-the-fold rendering skip for landing page sections */
+/* Section wrapper class (kept as hook without content-visibility so scroll/sticky heights stay exact) */
 .section-lazy {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 920px;
+  position: relative;
 }
 
 /* Perspective grid floor for hero */

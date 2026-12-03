@@ -48,10 +48,15 @@ Open `http://localhost:3000`. The app runs 100% locally via the deterministic bu
 To connect a live FastAPI + Gemini Live API backend, set the WebSocket endpoint in `.env`:
 
 ```env
+# Local backend
 VITE_WS_URL=ws://localhost:8000/ws/live
+# Or production Cloud Run backend
+# VITE_WS_URL=wss://your-cloud-run-service.run.app/ws/live
 ```
 
-Then flip the top bar mode switch from **Simulation** to **Live**. If no server is reachable, the app displays a single error toast (`"Backend not reachable at ws://localhost:8000/ws/live. Using Simulation."`) and switches cleanly back to **Simulation**.
+Then flip the top bar mode switch from **Simulation** to **Live**.
+- When running locally on `localhost` / `127.0.0.1` with `VITE_WS_URL` unset, it connects to `ws://localhost:8000/ws/live` and displays a fallback toast if no local server is listening.
+- When deployed on a remote HTTPS host without `VITE_WS_URL` set, it avoids opening a local WebSocket connection (preventing browser local-network prompts), shows `"Live mode needs the backend. Using Simulation."`, and remains in **Simulation**.
 
 ---
 

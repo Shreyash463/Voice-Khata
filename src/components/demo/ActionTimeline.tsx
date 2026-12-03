@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
   AlertTriangle,
+  ArrowDown,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -17,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useDemoSelector, type TimelineAction } from '../../engine/store';
+import { useSmartAutoScroll } from '../../hooks/useSmartAutoScroll';
 import { Badge } from '../ui/Badge';
 import { GlassCard } from '../ui/GlassCard';
 
@@ -60,21 +62,31 @@ const TimelineStepRow = React.memo(function TimelineStepRow({
 
   const autoRejected =
     step.status === 'failed' && step.result && step.result.decision === 'auto_rejected';
+  const approvalNote =
+    step.name === 'request_owner_approval' &&
+    step.status !== 'running' &&
+    step.status !== 'waiting_human' &&
+    !autoRejected &&
+    typeof step.result?.note === 'string'
+      ? step.result.note
+      : null;
+
+  const argsJson = JSON.stringify(step.args);
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative rounded-xl border p-2.5 text-xs transition-shadow ${
+      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+      className={`relative rounded-xl border p-2.5 text-xs ${
         step.status === 'waiting_human'
-          ? 'border-[#FFC857]/50 bg-[#FFC857]/[0.08]'
+          ? 'border-[#FFC857]/55 bg-[#FFC857]/[0.08]'
           : step.status === 'failed'
-          ? 'border-[#FF5C7A]/35 bg-[#FF5C7A]/[0.06]'
+          ? 'border-[#FF5C7A]/40 bg-[#FF5C7A]/[0.06]'
           : step.status === 'running'
-          ? 'border-[#8B7CFF]/55 bg-[#8B7CFF]/[0.1] shadow-[0_0_16px_rgba(139,124,255,0.18)]'
+          ? 'border-[#8B7CFF]/60 bg-[#8B7CFF]/[0.1]'
           : isNewest
-          ? 'border-[#2DE2C5]/35 bg-[#05070D]/80 shadow-[0_0_16px_rgba(45,226,197,0.12)]'
+          ? 'border-[#2DE2C5]/40 bg-[#05070D]/80'
           : 'border-white/8 bg-[#05070D]/70'
       }`}
     >
@@ -102,17 +114,29 @@ const TimelineStepRow = React.memo(function TimelineStepRow({
       </div>
 
       {isHuman && (
-        <div className="mt-1">
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <Badge tone="warning">
             <User className="h-2.5 w-2.5" />
             Human in the loop
           </Badge>
+          {approvalNote && (
+            <span
+              className={`font-mono-tabular text-[10px] font-semibold ${
+                step.status === 'success' ? 'text-[#5CE89A]' : 'text-[#FF8CA1]'
+              }`}
+            >
+              {approvalNote}
+            </span>
+          )}
         </div>
       )}
 
-      <pre className="mt-1.5 overflow-x-auto rounded-lg bg-black/40 px-2 py-1 font-mono-tabular text-[10px] leading-snug text-[#A8B3C7]">
-        {JSON.stringify(step.args)}
-      </pre>
+      <p
+        title={argsJson}
+        className="mt-1.5 line-clamp-2 break-all rounded-lg bg-black/40 px-2 py-1 font-mono-tabular text-[10px] leading-snug text-[#A8B3C7]"
+      >
+        {argsJson}
+      </p>
 
       {step.status === 'failed' && step.name === 'check_credit_limit' && (
         <div className="mt-1 flex items-center gap-1 text-[10.5px] text-[#FF8CA1]">
@@ -133,16 +157,26 @@ const TimelineStepRow = React.memo(function TimelineStepRow({
 
 export const ActionTimeline = React.memo(function ActionTimeline() {
   const timeline = useDemoSelector((s) => s.timeline);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const {
+    containerRef,
+    contentRef,
+    showJumpPill,
+    scheduleScrollToBottom,
+    jumpToLatest,
+    scrollContainerProps,
+  } = useSmartAutoScroll(timeline.length);
+
+  const lastStep = timeline[timeline.length - 1];
+  const lastStatus = lastStep?.status;
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [timeline]);
+    if (timeline.length > 0) {
+      scheduleScrollToBottom();
+    }
+  }, [timeline.length, lastStatus, scheduleScrollToBottom]);
 
   return (
-    <GlassCard className="flex min-h-0 flex-1 flex-col p-3">
+    <GlassCard className="relative flex min-h-0 flex-1 flex-col p-3">
       <div className="mb-2 flex shrink-0 items-center justify-between">
         <div className="flex items-center gap-1.5">
           <Activity className="h-3.5 w-3.5 text-[#8B7CFF]" />
@@ -154,20 +188,36 @@ export const ActionTimeline = React.memo(function ActionTimeline() {
       </div>
 
       <div
-        ref={scrollRef}
+        ref={containerRef}
+        {...scrollContainerProps}
+        tabIndex={0}
         data-testid="action-timeline"
-        className="hud-scroll min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
+        className="hud-scroll min-h-0 flex-1 overflow-y-auto pr-1 focus:outline-none"
       >
         {timeline.length === 0 ? (
           <div className="flex h-full min-h-[120px] items-center justify-center rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-[11px] text-[#6B778C]">
             Agent tool calls, arguments, latencies, and human approvals stream live here.
           </div>
         ) : (
-          timeline.map((step, idx) => (
-            <TimelineStepRow key={step.id} step={step} isNewest={idx === timeline.length - 1} />
-          ))
+          <div ref={contentRef} className="space-y-2 pb-1">
+            {timeline.map((step, idx) => (
+              <TimelineStepRow key={step.id} step={step} isNewest={idx === timeline.length - 1} />
+            ))}
+          </div>
         )}
       </div>
+
+      {showJumpPill && (
+        <button
+          type="button"
+          onClick={jumpToLatest}
+          data-testid="timeline-jump-to-latest"
+          className="vk-glass-overlay absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full border border-[#8B7CFF]/45 bg-[#0A0F1A]/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#C6BEFF] shadow-[0_6px_20px_rgba(0,0,0,0.6)] hover:bg-[#101827] cursor-pointer"
+        >
+          <ArrowDown className="h-3 w-3" />
+          <span>Jump to latest</span>
+        </button>
+      )}
     </GlassCard>
   );
 });

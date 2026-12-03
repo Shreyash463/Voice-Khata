@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'motion/react';
 import { AlertTriangle, ArrowDown, Sparkles, Volume2, Zap } from 'lucide-react';
 import { useDemoSelector, type TranscriptMessage } from '../../engine/store';
+import { useSmartAutoScroll } from '../../hooks/useSmartAutoScroll';
 import { Badge } from '../ui/Badge';
 
 const LANG_LABELS: Record<string, string> = {
@@ -24,9 +25,9 @@ const TranscriptBubble = React.memo(function TranscriptBubble({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18 }}
+      transition={{ duration: 0.16 }}
       className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
     >
       <div
@@ -121,41 +122,23 @@ const TranscriptBubble = React.memo(function TranscriptBubble({
 export const TranscriptView = React.memo(function TranscriptView() {
   const transcript = useDemoSelector((s) => s.transcript);
   const orbState = useDemoSelector((s) => s.orbState);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const pinnedToBottomRef = useRef(true);
-  const [showJumpPill, setShowJumpPill] = useState(false);
+  const {
+    containerRef,
+    contentRef,
+    showJumpPill,
+    scheduleScrollToBottom,
+    jumpToLatest,
+    scrollContainerProps,
+  } = useSmartAutoScroll(transcript.length);
 
-  const handleScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const nearBottom = distanceFromBottom < 48;
-    pinnedToBottomRef.current = nearBottom;
-    setShowJumpPill(!nearBottom && transcript.length > 0);
-  }, [transcript.length]);
-
-  const jumpToLatest = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    pinnedToBottomRef.current = true;
-    setShowJumpPill(false);
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, []);
+  const lastMessage = transcript[transcript.length - 1];
+  const lastTextLen = lastMessage?.text.length ?? 0;
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    if (transcript.length === 0) {
-      pinnedToBottomRef.current = true;
-      setShowJumpPill(false);
-      return;
+    if (transcript.length > 0) {
+      scheduleScrollToBottom();
     }
-    if (pinnedToBottomRef.current) {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-    } else {
-      setShowJumpPill(true);
-    }
-  }, [transcript]);
+  }, [transcript.length, lastTextLen, lastMessage?.final, scheduleScrollToBottom]);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/8 bg-[#05070D]/75">
@@ -169,10 +152,11 @@ export const TranscriptView = React.memo(function TranscriptView() {
       </div>
 
       <div
-        ref={scrollRef}
-        onScroll={handleScroll}
+        ref={containerRef}
+        {...scrollContainerProps}
+        tabIndex={0}
         data-testid="transcript-list"
-        className="hud-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3"
+        className="hud-scroll min-h-0 flex-1 overflow-y-auto p-3 focus:outline-none"
       >
         {transcript.length === 0 ? (
           <div className="flex h-full min-h-[120px] flex-col items-center justify-center text-center">
@@ -185,15 +169,17 @@ export const TranscriptView = React.memo(function TranscriptView() {
             </p>
           </div>
         ) : (
-          transcript.map((msg, idx) => (
-            <TranscriptBubble
-              key={msg.id}
-              msg={msg}
-              isSpeaking={
-                msg.role === 'agent' && idx === transcript.length - 1 && orbState === 'speaking'
-              }
-            />
-          ))
+          <div ref={contentRef} className="space-y-2.5 pb-1">
+            {transcript.map((msg, idx) => (
+              <TranscriptBubble
+                key={msg.id}
+                msg={msg}
+                isSpeaking={
+                  msg.role === 'agent' && idx === transcript.length - 1 && orbState === 'speaking'
+                }
+              />
+            ))}
+          </div>
         )}
       </div>
 

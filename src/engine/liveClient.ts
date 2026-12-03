@@ -6,17 +6,31 @@ import type {
   VoiceEventListener,
 } from './voiceClient';
 
-const DEFAULT_WS_URL = 'ws://localhost:8000/ws/live';
+const DEFAULT_LOCAL_WS_URL = 'ws://localhost:8000/ws/live';
 const INPUT_SAMPLE_RATE = 16000;
 const OUTPUT_SAMPLE_RATE = 24000;
 
-function getConfiguredWsUrl(): string {
+function isLocalhostHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
+export function resolveLiveWsUrl(): { url: string | null; requiresConfiguredBackend: boolean } {
+  let configured = '';
   try {
     const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return env?.VITE_WS_URL || DEFAULT_WS_URL;
+    configured = env?.VITE_WS_URL?.trim() || '';
   } catch {
-    return DEFAULT_WS_URL;
+    configured = '';
   }
+  if (configured) {
+    return { url: configured, requiresConfiguredBackend: false };
+  }
+  if (isLocalhostHost()) {
+    return { url: DEFAULT_LOCAL_WS_URL, requiresConfiguredBackend: false };
+  }
+  return { url: null, requiresConfiguredBackend: true };
 }
 
 function downsampleToPcm16(input: Float32Array, sourceRate: number, targetRate: number): ArrayBuffer {
@@ -73,7 +87,8 @@ registerProcessor('pcm-capture-processor', PcmCaptureProcessor);
 export class LiveClient implements VoiceClient {
   public readonly mode = 'live' as const;
 
-  private readonly wsUrl: string;
+  private readonly wsUrl: string | null;
+  private readonly requiresConfiguredBackend: boolean;
   private listeners = new Set<VoiceEventListener>();
   private ws: WebSocket | null = null;
   private language: LanguageCode = 'auto';
@@ -94,7 +109,14 @@ export class LiveClient implements VoiceClient {
   private scheduledSources = new Set<AudioBufferSourceNode>();
 
   constructor(wsUrl?: string) {
-    this.wsUrl = wsUrl || getConfiguredWsUrl();
+    if (wsUrl) {
+      this.wsUrl = wsUrl;
+      this.requiresConfiguredBackend = false;
+    } else {
+      const resolved = resolveLiveWsUrl();
+      this.wsUrl = resolved.url;
+      this.requiresConfiguredBackend = resolved.requiresConfiguredBackend;
+    }
   }
 
   public subscribe(listener: VoiceEventListener): () => void {
@@ -120,6 +142,21 @@ export class LiveClient implements VoiceClient {
     this.language = options.language;
     this.noiseMode = options.noiseMode;
     this.closeSocket();
+
+    // Deployed HTTPS site with no VITE_WS_URL configured: never probe localhost (avoids Chrome local-network prompt)
+    if (this.requiresConfiguredBackend || !this.wsUrl) {
+      this.emit({
+        type: 'toast',
+        level: 'info',
+        dedupeKey: 'live-needs-backend',
+        message: 'Live mode needs the backend. Using Simulation.',
+        ts: Date.now(),
+      });
+      this.emit({ type: 'backend_unreachable', url: '', ts: Date.now() });
+      return;
+    }
+
+    const targetUrl = this.wsUrl;
     this.emit({ type: 'session_state', state: 'connecting', ts: Date.now() });
 
     await new Promise<void>((resolve) => {
@@ -130,14 +167,14 @@ export class LiveClient implements VoiceClient {
         this.closeSocket();
         this.emit({ type: 'session_state', state: 'closed', ts: Date.now() });
         this.emit({ type: 'orb_state', state: 'error', ts: Date.now() });
-        this.emit({ type: 'backend_unreachable', url: this.wsUrl, ts: Date.now() });
+        this.emit({ type: 'backend_unreachable', url: targetUrl, ts: Date.now() });
         resolve();
       };
 
       const timeout = setTimeout(failGracefully, 3200);
 
       try {
-        const ws = new WebSocket(this.wsUrl);
+        const ws = new WebSocket(targetUrl);
         ws.binaryType = 'arraybuffer';
         this.ws = ws;
 

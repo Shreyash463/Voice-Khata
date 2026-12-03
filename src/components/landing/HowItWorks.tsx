@@ -299,10 +299,13 @@ export function HowItWorks() {
   return (
     <section id="how-it-works" className="relative border-t border-white/6">
       {/* Desktop pinned scroll storytelling stage */}
-      <div ref={containerRef} className="hidden lg:block relative h-[460vh]">
-        <div className="sticky top-0 flex h-screen items-center overflow-hidden">
+      <div ref={containerRef} className="hidden lg:block relative h-[400vh]">
+        <div
+          data-testid="how-it-works-sticky"
+          className="sticky top-0 flex h-screen items-center overflow-hidden pt-16 pb-4"
+        >
           <div className="mx-auto w-full max-w-[1240px] px-8">
-            <div className="mb-10 max-w-2xl">
+            <div className="mb-7 max-w-2xl">
               <p className="text-xs font-semibold tracking-[0.14em] text-[#2DE2C5] uppercase">
                 How it works
               </p>
@@ -332,6 +335,8 @@ export function HowItWorks() {
                       <button
                         key={step.number}
                         type="button"
+                        data-step-index={idx}
+                        data-step-active={isActive ? 'true' : 'false'}
                         onClick={() => setActiveStep(idx)}
                         className={`group flex w-full items-start gap-4 rounded-2xl border px-4 py-3 text-left transition-all cursor-pointer ${
                           isActive
@@ -376,10 +381,10 @@ export function HowItWorks() {
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={activeStep}
-                      initial={{ opacity: 0, y: 16 }}
+                      initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -12 }}
-                      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                       className="h-full"
                     >
                       <StepVisual stepIndex={activeStep} />
@@ -407,7 +412,7 @@ export function HowItWorks() {
               key={step.number}
               initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-40px' }}
+              viewport={{ once: true, amount: 0.05 }}
               transition={{ duration: 0.4 }}
               className="vk-card rounded-[24px] p-5 sm:p-6"
             >

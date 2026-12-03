@@ -34,7 +34,7 @@ interface PendingApprovalContext {
   amount: number;
   language: DetectedLanguage;
   toolId: string;
-  resolveWaiter?: (decision: 'approve' | 'reject') => void;
+  resolveWaiter?: (decision: 'approve' | 'reject' | 'cancelled', via?: 'voice' | 'owner') => void;
 }
 
 export interface SimulationOptions {
@@ -211,6 +211,9 @@ export class SimulationClient implements VoiceClient {
     this.runToken++;
     this.clearAllTimers();
     this.cancelSpeech();
+    if (this.pendingApproval?.resolveWaiter) {
+      this.pendingApproval.resolveWaiter('cancelled');
+    }
     this.activeScenario = null;
     this.fullDemoRunning = false;
     this.isAgentSpeaking = false;
@@ -278,10 +281,13 @@ export class SimulationClient implements VoiceClient {
     });
   }
 
-  private resetInternal(silent: boolean): void {
+  private resetInternal(silent: boolean, preserveToggles = false): void {
     this.runToken++;
     this.clearAllTimers();
     this.cancelSpeech();
+    if (this.pendingApproval?.resolveWaiter) {
+      this.pendingApproval.resolveWaiter('cancelled');
+    }
     this.customers = createSeedCustomers();
     this.inventory = createSeedInventory();
     this.entries = [];
@@ -292,7 +298,7 @@ export class SimulationClient implements VoiceClient {
     this.isAgentSpeaking = false;
     this.pendingApproval = null;
     this.interruptResolver = null;
-    if (this.noiseMode) {
+    if (!preserveToggles && this.noiseMode) {
       this.noiseMode = false;
       this.emit({ type: 'noise_mode_sync', enabled: false, ts: Date.now() });
     }
@@ -307,19 +313,10 @@ export class SimulationClient implements VoiceClient {
       ts: Date.now(),
     });
     this.emitMetrics();
-    if (!silent) {
-      this.emit({
-        type: 'toast',
-        level: 'info',
-        dedupeKey: 'session-reset',
-        message: 'Session reset to initial kirana seed data',
-        ts: Date.now(),
-      });
-    }
   }
 
   public reset(): void {
-    this.resetInternal(false);
+    this.resetInternal(false, true);
   }
 
   private cloneCustomers(): Customer[] {
@@ -618,25 +615,31 @@ export class SimulationClient implements VoiceClient {
     });
 
     if (ctx.resolveWaiter) {
-      ctx.resolveWaiter(decision);
+      ctx.resolveWaiter(decision, via);
       return;
     }
 
     const token = this.runToken;
-    void this.finishApprovalFlow(ctx, decision, token);
+    void this.finishApprovalFlow(ctx, decision, token, via);
   }
 
   private async finishApprovalFlow(
     ctx: PendingApprovalContext,
     decision: 'approve' | 'reject',
-    token: number
+    token: number,
+    via: 'voice' | 'owner' = 'owner'
   ): Promise<boolean> {
     this.metrics.approvals += 1;
+    const resolvedByLabel = via === 'voice' ? 'voice' : 'owner';
     this.emit({
       type: 'tool_result',
       id: ctx.toolId,
       status: decision === 'approve' ? 'success' : 'failed',
-      result: { decision, approved_by: 'shop_owner' },
+      result: {
+        decision,
+        approved_by: via === 'voice' ? 'voice' : 'shop_owner',
+        note: decision === 'approve' ? `Approved by ${resolvedByLabel}` : `Rejected by ${resolvedByLabel}`,
+      },
       duration_ms: 140,
       ts: Date.now(),
     });
@@ -648,7 +651,8 @@ export class SimulationClient implements VoiceClient {
       this.emit({
         type: 'toast',
         level: 'info',
-        message: `Over-limit entry for ${ctx.request.customer} rejected by owner`,
+        dedupeKey: 'approval-outcome',
+        message: `Over-limit entry for ${ctx.request.customer} rejected by ${resolvedByLabel}`,
         ts: Date.now(),
       });
       this.setOrb('idle');
@@ -674,6 +678,13 @@ export class SimulationClient implements VoiceClient {
     const reply = `Approve ho gaya. ${customer.name} ka khata ab ₹${customer.outstanding.toLocaleString('en-IN')} hai, ${item.englishName} ${item.stock} ${item.unit} bacha.`;
     const res = await this.speakAgent(reply, ctx.language, token);
     if (!res.ok) return false;
+    this.emit({
+      type: 'toast',
+      level: 'success',
+      dedupeKey: 'approval-outcome',
+      message: `Approved by ${resolvedByLabel} — ${customer.name} (+₹${ctx.amount})`,
+      ts: Date.now(),
+    });
     this.setOrb('idle');
     return true;
   }
@@ -1068,12 +1079,12 @@ export class SimulationClient implements VoiceClient {
       return true;
     }
 
-    // In Full Demo mode, wait for manual decision OR auto-approve smoothly after 2.6s so the video demo never stalls
-    const decision = await new Promise<'approve' | 'reject' | 'cancelled'>((resolve) => {
+    // In Full Demo mode, wait for manual decision OR auto-approve smoothly by voice after 2.8s so the video demo never stalls
+    const resolution = await new Promise<{ decision: 'approve' | 'reject' | 'cancelled'; via: 'voice' | 'owner' }>((resolve) => {
       const autoTimer = setTimeout(() => {
         this.activeTimers.delete(autoTimer);
         if (token !== this.runToken) {
-          resolve('cancelled');
+          resolve({ decision: 'cancelled', via: 'voice' });
           return;
         }
         if (this.pendingApproval?.request.approval_id === approvalId) {
@@ -1095,7 +1106,7 @@ export class SimulationClient implements VoiceClient {
             resolvedBy: 'voice',
             ts: Date.now(),
           });
-          resolve('approve');
+          resolve({ decision: 'approve', via: 'voice' });
         }
       }, Math.max(0, Math.round(2800 * this.timeScale)));
       this.activeTimers.add(autoTimer);
@@ -1108,15 +1119,15 @@ export class SimulationClient implements VoiceClient {
         amount,
         language: 'hinglish',
         toolId: approvalStep.toolId,
-        resolveWaiter: (d) => {
+        resolveWaiter: (d, waiterVia = 'owner') => {
           clearTimeout(autoTimer);
           this.activeTimers.delete(autoTimer);
-          resolve(d);
+          resolve({ decision: d, via: waiterVia });
         },
       };
     });
 
-    if (decision === 'cancelled' || token !== this.runToken) return false;
+    if (resolution.decision === 'cancelled' || token !== this.runToken) return false;
     return this.finishApprovalFlow(
       {
         request,
@@ -1127,8 +1138,9 @@ export class SimulationClient implements VoiceClient {
         language: 'hinglish',
         toolId: approvalStep.toolId,
       },
-      decision,
-      token
+      resolution.decision,
+      token,
+      resolution.via
     );
   }
 

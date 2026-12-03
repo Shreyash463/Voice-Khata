@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useInView } from 'motion/react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -20,7 +20,25 @@ export function WordReveal({
   const reducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLHeadingElement>(null);
   const inView = useInView(containerRef, { once: true, amount: 0.01 });
-  const visible = immediate || inView;
+  const [fallbackVisible, setFallbackVisible] = useState(immediate);
+
+  useEffect(() => {
+    if (immediate || inView || fallbackVisible) return;
+    const checkPosition = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      // Reveal if inside or scrolled above the viewport
+      if (rect.top <= window.innerHeight * 1.05) {
+        setFallbackVisible(true);
+      }
+    };
+    checkPosition();
+    window.addEventListener('scroll', checkPosition, { passive: true });
+    return () => window.removeEventListener('scroll', checkPosition);
+  }, [immediate, inView, fallbackVisible]);
+
+  const visible = immediate || inView || fallbackVisible;
 
   const words = text.split(' ');
   const tailWords = highlightTail ? highlightTail.split(' ') : [];
@@ -56,8 +74,8 @@ export function WordReveal({
             initial={{ y: '105%', opacity: 0 }}
             animate={visible ? { y: '0%', opacity: 1 } : { y: '105%', opacity: 0 }}
             transition={{
-              duration: 0.48,
-              delay: idx * 0.045,
+              duration: 0.45,
+              delay: idx * 0.04,
               ease: [0.16, 1, 0.3, 1],
             }}
             className={`inline-block pb-[0.06em] ${item.highlight ? 'gemini-text' : ''}`}

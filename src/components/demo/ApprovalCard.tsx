@@ -17,13 +17,13 @@ export const ApprovalCard = React.memo(function ApprovalCard() {
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             data-testid="approval-card"
-            className="relative rounded-2xl border border-[#FFC857]/75 bg-gradient-to-b from-[#FFC857]/20 to-[#181207]/95 p-3 shadow-[0_0_26px_rgba(255,200,87,0.26)] ring-1 ring-[#FFC857]/35"
+            className="relative rounded-2xl border border-[#FFC857]/80 bg-gradient-to-b from-[#FFC857]/18 to-[#181207]/96 p-3"
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-[2px] rounded-2xl border border-[#FFC857]/70 opacity-75 animate-pulse"
+              className="pointer-events-none absolute -inset-[1px] rounded-2xl border border-[#FFC857]/60 opacity-65 animate-pulse"
             />
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[#FFC857]">

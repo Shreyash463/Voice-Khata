@@ -266,9 +266,15 @@ export const VoiceOrb = React.memo(function VoiceOrb({
       };
     }
 
+    let drawAccum = 0;
     const unregister = rafScheduler.register(`voice-orb-${id}`, (_now, dt) => {
       if (!isVisible) return;
-      t += dt;
+      drawAccum += dt;
+      // 30fps gentle breath in idle, capped 60fps in active states to save GPU/Canvas2D work on 120/144Hz screens
+      const targetInterval = stateRef.current === 'idle' || isLite ? 1 / 32 : 1 / 62;
+      if (drawAccum + 0.002 < targetInterval) return;
+      t += drawAccum;
+      drawAccum = 0;
       drawFrame(t);
     });
 

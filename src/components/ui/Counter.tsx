@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { useInView } from 'motion/react';
 import { rafScheduler, usePerf } from '../../engine/perf';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -15,6 +15,22 @@ interface CounterProps {
   live?: boolean;
 }
 
+function formatCounterValue(
+  val: number,
+  prefix: string,
+  suffix: string,
+  decimals: number,
+  formatIndian: boolean
+): string {
+  const formatted =
+    decimals > 0
+      ? val.toFixed(decimals)
+      : formatIndian
+      ? Math.round(val).toLocaleString('en-IN')
+      : Math.round(val).toString();
+  return `${prefix}${formatted}${suffix}`;
+}
+
 export function Counter({
   value,
   prefix = '',
@@ -26,27 +42,37 @@ export function Counter({
   live = false,
 }: CounterProps) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: !live, amount: 0.05 });
+  const inView = useInView(ref, { once: !live, amount: 0.01 });
   const reducedMotion = useReducedMotion();
   const perf = usePerf();
   const instant = reducedMotion || perf.effective === 'lite';
   const id = useId();
 
-  const [display, setDisplay] = useState<number>(live || instant ? value : 0);
-  const prevValueRef = useRef<number>(live || instant ? value : 0);
+  const initialNum = live || instant ? value : 0;
+  const prevValueRef = useRef<number>(initialNum);
 
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
     if (instant) {
       prevValueRef.current = value;
-      setDisplay(value);
+      el.textContent = formatCounterValue(value, prefix, suffix, decimals, formatIndian);
       return;
     }
-    if (!live && !inView) return;
+
+    if (!live && !inView) {
+      // Fallback: reveal immediately if already scrolled past/into viewport
+      const rect = el.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 1.05) {
+        return;
+      }
+    }
 
     const startVal = prevValueRef.current;
     const endVal = value;
     if (startVal === endVal) {
-      setDisplay(endVal);
+      el.textContent = formatCounterValue(endVal, prefix, suffix, decimals, formatIndian);
       return;
     }
 
@@ -54,38 +80,35 @@ export function Counter({
     const dur = live ? Math.min(durationMs, 360) : durationMs;
 
     const unregister = rafScheduler.register(`counter-${id}`, (now) => {
+      const target = ref.current;
+      if (!target) {
+        unregister();
+        return;
+      }
       const progress = Math.min(1, (now - startTime) / dur);
       const eased = 1 - Math.pow(1 - progress, 3);
       const next = startVal + (endVal - startVal) * eased;
       if (progress >= 1) {
         prevValueRef.current = endVal;
-        setDisplay(endVal);
+        target.textContent = formatCounterValue(endVal, prefix, suffix, decimals, formatIndian);
         unregister();
       } else {
-        setDisplay(next);
+        target.textContent = formatCounterValue(next, prefix, suffix, decimals, formatIndian);
       }
     });
 
     return () => {
       unregister();
-      // Ensure value never freezes on an awkward intermediate frame if interrupted
       prevValueRef.current = endVal;
-      setDisplay(endVal);
+      if (ref.current) {
+        ref.current.textContent = formatCounterValue(endVal, prefix, suffix, decimals, formatIndian);
+      }
     };
-  }, [value, inView, instant, durationMs, live, id]);
-
-  const formatted =
-    decimals > 0
-      ? display.toFixed(decimals)
-      : formatIndian
-      ? Math.round(display).toLocaleString('en-IN')
-      : Math.round(display).toString();
+  }, [value, inView, instant, durationMs, live, id, prefix, suffix, decimals, formatIndian]);
 
   return (
     <span ref={ref} className={`font-mono-tabular ${className}`}>
-      {prefix}
-      {formatted}
-      {suffix}
+      {formatCounterValue(initialNum, prefix, suffix, decimals, formatIndian)}
     </span>
   );
 }

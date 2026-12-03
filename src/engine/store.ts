@@ -321,11 +321,13 @@ class DemoStore {
     }
 
     if (ev.type === 'backend_unreachable') {
-      this.pushToast(
-        'error',
-        `Backend not reachable at ${ev.url}. Using Simulation.`,
-        'backend-unreachable'
-      );
+      if (ev.url) {
+        this.pushToast(
+          'error',
+          `Backend not reachable at ${ev.url}. Using Simulation.`,
+          'backend-unreachable'
+        );
+      }
       if (this.state.mode !== 'simulation') {
         this.setState({
           ...this.state,
@@ -361,6 +363,7 @@ class DemoStore {
         fullDemoRunning: false,
         orbState: 'idle',
         toasts: [],
+        sparkBurstTick: 0,
       });
       return;
     }
@@ -632,6 +635,9 @@ class DemoStore {
     },
     resetSession: () => {
       this.client?.reset();
+      if (this.client?.mode === 'live') {
+        this.handleClientEvent({ type: 'session_reset', silent: false, ts: Date.now() });
+      }
     },
     pushToast: this.pushToast,
     dismissToast: this.dismissToast,
